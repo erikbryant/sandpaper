@@ -43,6 +43,7 @@
         "dead in shooting",
         "cut off his own foot",
         "sexual misconduct",
+        "Aaron Rodgers",
     ];
 
 // Match full words only using regex word boundaries
