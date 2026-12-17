@@ -1,4 +1,4 @@
-// Filter offensive headlines. Mostly applies to the home page.
+// Filter distressing headlines. Mostly applies to the home page.
 
 (() => {
     const FILTER_KEYWORDS = [
@@ -43,53 +43,51 @@
         "dead in shooting",
         "cut off his own foot",
         "sexual misconduct",
-        "Aaron Rodgers",
     ];
 
-// Match full words only using regex word boundaries
-    function getMatchedKeywords(text) {
-        const lower = text.toLowerCase();
+    // Regex patterns that catch word variants
+    const STEMS = [
+        "murder\\w*",
+        "kill(s|ed|ing|er|ers|ings)?",
+        "shoot(ing|ings|er|ers)",
+        "stabb(ed|ing|ings)",
+        "massacre[sd]?",
+    ];
 
-        return FILTER_KEYWORDS.filter(word => {
-            const regex = new RegExp(`\\b${word}\\b`, "i");
-            return regex.test(lower);
-        });
-    }
+    // Set to true to show only stories from these URL sections
+    const USE_ALLOWLIST = false;
+    const ALLOWED = ["science", "tech", "arts-culture"];
 
-    function findContainer(element) {
-        return (
-            element.closest("article") ||
-            element.closest('[class*="card"]') ||
-            element.closest('[class*="story"]') ||
-            element.closest("li") ||
-            element.parentElement
-        );
+    // Compile once. Hyphens and spaces are treated alike.
+    const PATTERN = new RegExp(
+        `\\b(${FILTER_KEYWORDS.map(w => w.replace(/-/g, " ")).concat(STEMS).join("|")})\\b`, "i");
+
+    function isBlocked(el) {
+        const link = el.closest("a") || el.querySelector("a");
+        const url = link ? new URL(link.href, location.href) : null;
+        const text = `${el.textContent} ${url ? url.pathname : ""}`.replace(/[-\s]+/g, " ");
+        if (PATTERN.test(text)) return true;
+
+        // Article URLs look like /section/...; leave other links alone
+        if (!USE_ALLOWLIST || !url || el.tagName === "P") return false;
+        const parts = url.pathname.split("/").filter(Boolean);
+        return url.hostname === "www.wsj.com" && parts.length > 1 && !ALLOWED.includes(parts[0]);
     }
 
     function filterArticles() {
-        const candidates = document.querySelectorAll("h1, h2, h3, p");
+        document.querySelectorAll("h1, h2, h3, p").forEach(el => {
+            if (!el.isConnected || !isBlocked(el)) return;
 
-        candidates.forEach(el => {
-            const text = el.innerText || "";
-            if (text.length < 25) return;
-
-            const matches = getMatchedKeywords(text);
-
-            if (matches.length > 0) {
-                const container = el.parentElement;
-                console.log("filterArticles: ", matches)
-                removeContainer(container);
-            }
+            const card = el.closest("article") || el.parentElement;
+            // Don't wipe a whole article over one paragraph
+            const wholeArticle = el.tagName === "P" && card.querySelectorAll("p").length > 3;
+            removeContainer(wholeArticle ? el : card);
         });
     }
 
-    // Initial run
     filterArticles();
 
-    // Observe dynamic content changes (WSJ loads content lazily)
-    const observer = new MutationObserver(filterArticles);
-
-    observer.observe(document.body, {
+    new MutationObserver(filterArticles).observe(document.body, {
         childList: true,
         subtree: true
     });
