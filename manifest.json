@@ -20,8 +20,8 @@
     {
       "matches": ["https://phys.org/*"],
       "js": [
-        "phys.org/filterPaywall.js",
-        "util/util.js"
+        "util/util.js",
+        "phys.org/filterPaywall.js"
       ],
       "css": ["styles.css"],
       "run_at": "document_idle",
